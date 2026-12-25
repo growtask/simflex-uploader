@@ -39,3 +39,29 @@ test('ошибка перевода видна, картинка остаётс�
   eq(input.value, 'a.gif');
   eq(field.items[0].state, 'ready');
 });
+
+test('кнопка не обещает WebP, когда формат решает сама картинка', () => {
+  const { $, $$ } = mountFake();
+  const text = () => $('.su-format .su-btn__text').textContent;
+  eq(text(), 'В формат WebP');
+  $('.su-toggle__input').click();
+  eq(text(), 'Выбрать формат');
+  $('.su-format > button').click();
+  eq($$('.su-format__item.is-active').length, 0);
+});
+
+test('ход и итог перевода видны цветом кнопки', async () => {
+  let finish;
+  mockServer(() => new Promise((resolve) => { finish = () => resolve({ body: { name: 'b.webp', url: '/uf/b.webp' } }); }));
+  const { $, $$ } = mountFake({ items: [{ value: 'a.jpg', name: 'a.jpg', url: '/uf/a.jpg', own: true }] });
+  const button = $('.su-format > button');
+  // в фоновой вкладке плавная смена цвета не идёт
+  button.style.transition = 'none';
+  button.click();
+  $$('.su-format__item')[0].click();
+  await until(() => finish);
+  await until(() => getComputedStyle(button).backgroundColor === 'rgb(210, 226, 247)', 'цвет хода');
+  finish();
+  await until(() => getComputedStyle(button).backgroundColor === 'rgb(195, 229, 195)', 'цвет итога');
+  eq(button.textContent, 'Готово');
+});

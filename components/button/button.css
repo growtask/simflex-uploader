@@ -23,7 +23,12 @@
   .sf-uploader .su-btn_accent:hover { background: var(--su-accent-hover); }
 }
 .sf-uploader .su-btn[disabled] { color: var(--su-disabled-text); background: var(--su-disabled); cursor: default; }
+/* после правил наведения: цвет хода работы и итога не меняется под мышью */
 .sf-uploader .su-btn.is-loading { cursor: progress; }
+.sf-uploader .su-btn_primary.is-loading { background: var(--su-primary-hover); }
+.sf-uploader .su-btn_secondary.is-loading { background: var(--su-surface-hover); }
+.sf-uploader .su-choose.is-loading { color: var(--su-disabled-text); background: var(--su-disabled); }
+.sf-uploader .su-btn.is-done { color: var(--su-success-text); background: var(--su-success); }
 .sf-uploader .su-choose { width: 100%; }
 @media (min-width: 768px) {
   .sf-uploader .su-choose { width: auto; }

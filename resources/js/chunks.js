@@ -21,17 +21,29 @@ function pause(ms, signal) {
   });
 }
 
-/** Файл частями: часть при сбое связи отправляется до трёх раз, при отмене сервер удаляет загруженное */
-export async function sendChunks(config, file, { signal, compress, onProgress }) {
-  const id = makeUploadId();
+/** Удаляет на сервере принятые части */
+export function cancelChunks(config, upload) {
+  if (!upload.id) return;
+  send(config, { action: 'cancel', upload_id: upload.id }).catch(() => {});
+  Object.assign(upload, { id: '', index: 0 });
+}
+
+/**
+ * Файл частями: часть при сбое связи отправляется до трёх раз. upload — { id, index }: после сбоя по нему можно продолжить
+ * с непринятой части; при отмене и отказе сервера загруженное удаляется
+ */
+export async function sendChunks(config, file, { signal, compress, onProgress, upload = { id: '', index: 0 } }) {
+  const isResumed = upload.id !== '';
+  if (!isResumed) upload.id = makeUploadId();
   const size = config.partSize;
   const count = Math.max(1, Math.ceil(file.size / size));
   try {
-    for (let index = 0; index < count; index += 1) {
+    for (let { index } = upload; index < count; index += 1) {
+      upload.index = index;
       const start = index * size;
       const answer = await sendPart(config, {
         action: 'chunk',
-        upload_id: id,
+        upload_id: upload.id,
         file_name: file.name,
         file_size: file.size,
         chunk_index: index,
@@ -41,9 +53,12 @@ export async function sendChunks(config, file, { signal, compress, onProgress })
       }, signal, (loaded) => onProgress(Math.min(start + loaded, file.size)));
       if (answer.done) return answer;
     }
+    cancelChunks(config, upload);
+    // пока ждали «Повторить», сервер мог удалить старые части: начинаем заново
+    if (isResumed) return await sendChunks(config, file, { signal, compress, onProgress, upload });
     throw new RequestError('Файл загружен не полностью, попробуйте ещё раз', { retry: true });
   } catch (error) {
-    send(config, { action: 'cancel', upload_id: id }).catch(() => {});
+    if (!error.retry) cancelChunks(config, upload);
     throw error;
   }
 }

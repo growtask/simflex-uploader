@@ -1,3 +1,4 @@
+.sf-uploader .su-file_image .su-file__handle { color: var(--su-checkbox); }
 .sf-uploader .su-alt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; contain: inline-size; }
 .sf-uploader .su-alt__view { display: grid; grid-template-columns: minmax(0, auto) auto; align-items: center; gap: 8px; width: 100%; justify-content: start; }
 .sf-uploader .su-alt__text { min-width: 0; overflow: hidden; font-size: 13px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; color: var(--su-muted); }
@@ -8,6 +9,8 @@
 
 .sf-uploader .su-tile { position: relative; flex: none; width: 100%; aspect-ratio: 1; overflow: hidden; background: var(--su-surface); border-radius: 12px; }
 .sf-uploader .su-tile__image { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.sf-uploader .su-tile > .su-icon_notepad-text { position: absolute; top: 50%; left: 50%; margin: -12px; color: var(--su-file-icon); }
+.sf-uploader .su-tile.is-working > .su-icon_notepad-text { display: none; }
 .sf-uploader .su-tile__open { position: absolute; inset: 0; border-radius: 12px; cursor: zoom-in; }
 .sf-uploader .su-tile__open::before { position: absolute; inset: 0; content: ''; background: var(--su-mask); opacity: 0; transition: opacity .15s; }
 .sf-uploader .su-tile > .su-icon_loader { position: absolute; top: 50%; left: 50%; margin: -12px; pointer-events: none; }
@@ -22,5 +25,6 @@
   .sf-uploader .su-tile__remove { top: 50%; right: auto; left: 50%; width: 48px; height: 48px; margin: -24px; color: var(--su-white); background: none; opacity: 0; transition: opacity .15s; }
   .sf-uploader .su-tile:hover .su-tile__open::before, .sf-uploader .su-tile:focus-within .su-tile__open::before,
   .sf-uploader .su-tile:hover .su-tile__remove, .sf-uploader .su-tile:focus-within .su-tile__remove { opacity: 1; }
+  .sf-uploader .su-tile:hover > .su-icon_notepad-text, .sf-uploader .su-tile:focus-within > .su-icon_notepad-text,
   .sf-uploader .su-tile.is-working:hover > .su-icon_loader { display: none; }
 }

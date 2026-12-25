@@ -17,17 +17,27 @@ export function createButton({ text = '', label = '', iconName = '', iconRight =
   return button;
 }
 
-/** Меняет подпись и значок; loading не даёт нажать, но оставляет фокус на кнопке */
-export function setButton(button, { text, iconName, loading = false }) {
+/** Меняет подпись и значок; loading не даёт нажать, но оставляет фокус на кнопке; done — зелёная, «Готово» */
+export function setButton(button, { text, iconName, loading = false, done = false }) {
   const label = button.querySelector('.su-btn__text');
   if (label && text !== undefined && label.textContent !== text) label.textContent = text;
   const mark = button.querySelector('.su-icon');
   if (mark && iconName) mark.className = `su-icon su-icon_${iconName}`;
   button.classList.toggle('is-loading', loading);
+  button.classList.toggle('is-done', done);
   button.setAttribute('aria-disabled', String(loading));
 }
 
 /** «Выбрать файлы» — вместо зоны перетаскивания на телефоне и планшете */
 export function createChooseButton(field, choose) {
-  return createButton({ text: field.isMultiple ? 'Выбрать файлы' : 'Выбрать файл', iconName: 'paperclip', style: 'primary', onclick: choose, className: 'su-choose' });
+  const text = field.isMultiple ? 'Выбрать файлы' : 'Выбрать файл';
+  const button = createButton({ text, iconName: 'paperclip', style: 'primary', className: 'su-choose', onclick: () => {
+    if (!button.classList.contains('is-loading')) choose();
+  } });
+  field.on('progress', () => {
+    // в поле на несколько файлов можно добавлять ещё, пока грузятся первые
+    const loading = field.isBusy && !field.isMultiple;
+    setButton(button, loading ? { text: 'Загрузка', iconName: 'dots', loading } : { text, iconName: 'paperclip' });
+  });
+  return button;
 }

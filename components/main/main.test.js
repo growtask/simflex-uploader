@@ -193,3 +193,102 @@ test('имя файла показывается текстом, а не раз�
   eq($('.su-file__name').children.length, 0);
   ok($('.su-file__name').textContent.startsWith('<img'));
 });
+
+test('форма не отправляется с файлом, который не загрузился', async () => {
+  mockServer(() => ({ status: 422, body: { msg: 'Нет' } }));
+  const { root, field, $ } = mountFake({ max: 3 });
+  const form = document.createElement('form');
+  root.replaceWith(form);
+  form.append(root);
+  let sent = 0;
+  form.addEventListener('submit', (event) => { event.preventDefault(); sent += 1; });
+  field.addFiles([makeFile('a.png')]);
+  await until(() => field.failed);
+  form.requestSubmit();
+  eq(sent, 0);
+  ok($('.su-info__text').textContent.includes('a.png'));
+  ok($('.su-info .su-icon_alert'), 'значок ошибки');
+  field.remove(field.items[0]);
+  form.requestSubmit();
+  eq(sent, 1);
+});
+
+test('«Повторить» продолжает большой файл с непринятой части', async () => {
+  chunkTiming.delay = 1;
+  let isDown = true;
+  const log = mockServer((data) => (data.chunk_index === '2' && isDown ? 'offline' : { body: { done: data.chunk_index === '3', name: 'a.pdf', url: '/uf/a.pdf', size: 400 } }));
+  const { field, input } = mountFake({ kind: 'file' });
+  field.addFiles([makeFile('a.pdf', 400)]);
+  await until(() => field.failed);
+  isDown = false;
+  field.retry(field.items[0]);
+  await until(() => input.value === 'a.pdf');
+  eq(log.map((data) => data.chunk_index || data.action), ['0', '1', '2', '2', '2', '2', '3']);
+  eq(new Set(log.map((data) => data.upload_id)).size, 1);
+});
+
+test('части пропали на сервере — загрузка идёт заново; убранный файл удаляет свои части', async () => {
+  chunkTiming.delay = 1;
+  let isDown = true;
+  const got = {};
+  const log = mockServer((data) => {
+    if (data.action === 'cancel') return { body: {} };
+    if (data.chunk_index === '1' && isDown) return 'offline';
+    (got[data.upload_id] ||= new Set()).add(data.chunk_index);
+    return { body: { done: got[data.upload_id].size === 3, name: 'a.pdf', url: '/uf/a.pdf', size: 300 } };
+  });
+  const { field, input } = mountFake({ kind: 'file' });
+  field.addFiles([makeFile('a.pdf', 300)]);
+  await until(() => field.failed);
+  Object.values(got)[0].clear();
+  isDown = false;
+  field.retry(field.items[0]);
+  await until(() => input.value === 'a.pdf');
+
+  isDown = true;
+  field.addFiles([makeFile('b.pdf', 300)]);
+  await until(() => field.failed);
+  const id = log.at(-1).upload_id;
+  field.remove(field.items[0]);
+  await until(() => log.at(-1).action === 'cancel');
+  eq(log.at(-1).upload_id, id);
+  eq(input.value, 'a.pdf');
+});
+
+test('после перезагрузки страницы видно, что видео ещё сжимается', async () => {
+  videoTiming.interval = 5;
+  let isDone = false;
+  mockServer(() => ({ body: isDone ? { status: 'done', name: 'v.mp4', url: '/uf/v.mp4', size_before: 90, size_after: 30 } : { status: 'processing', name: 'v.mp4' } }));
+  const { field, $ } = mountFake({ kind: 'file', items: [{ value: 'v.mp4', name: 'v.mp4', url: '/uf/v.mp4', own: true, size: 90, job: 3 }] });
+  eq($('.su-file__status').textContent, 'Сжатие…');
+  ok(!field.isBusy, 'форму можно отправить');
+  isDone = true;
+  await until(() => $('.su-file__status').textContent === 'Видео сжато');
+});
+
+test('видео не в MP4 без сжатия: сообщение не обещает лишнего', async () => {
+  mockServer(() => ({ body: { done: true, name: 'v.mov', url: '/uf/v.mov', size: 90, job: null, skipped: true } }));
+  const { input, field, $ } = mountFake({ kind: 'file' });
+  field.addFiles([makeFile('v.mov', 90)]);
+  await until(() => input.value);
+  await until(() => $('.su-file__status').textContent.includes('только видео MP4'));
+});
+
+test('выбор сжатия не действует, если сервер сменил настройку', () => {
+  mountFake({ compress: true }).$('.su-toggle__input').click();
+  eq(mountFake({ compress: true }).field.compress, false);
+  localStorage.setItem('simflex-uploader-compress-on', '1');
+  eq(mountFake({ compress: false }).field.compress, false);
+});
+
+test('кнопка «Выбрать файл» во время загрузки показывает ход и не нажимается', async () => {
+  let finish;
+  mockServer(() => new Promise((resolve) => { finish = () => resolve(answer('a.webp')); }));
+  const { field, $ } = mountFake();
+  field.addFiles([makeFile('a.png')]);
+  await until(() => finish);
+  eq($('.su-choose').textContent, 'Загрузка');
+  eq($('.su-choose').getAttribute('aria-disabled'), 'true');
+  finish();
+  await until(() => $('.su-choose').textContent === 'Выбрать файл');
+});

@@ -25,7 +25,7 @@ test('листание, масштаб и закрытие с возвратом
 });
 
 test('сжатие и описание на настоящем сервере', async () => {
-  localStorage.setItem('simflex-uploader-compress', '0');
+  localStorage.setItem('simflex-uploader-compress-on', '0');
   const page = await mount();
   page.field.addFiles([await makeImage('a.png', 900, 700)]);
   await until(() => page.input.value.endsWith('.png'));
@@ -49,4 +49,39 @@ test('удаление открывает соседнюю картинку, п�
   button(page, 'Удалить').click();
   await until(() => !page.$('dialog'));
   eq(page.input.value, '');
+});
+
+test('пальцами: листание, масштаб двумя, сдвиг без листания', () => {
+  const page = mountFake({ max: 3, items: [item('a.webp'), item('b.webp')] });
+  page.$('.su-file__name').click();
+  const stage = page.$('.su-preview__stage');
+  stage.setPointerCapture = () => {};
+  const box = stage.getBoundingClientRect();
+  const touch = (type, pointerId, x, y = 100) => stage.dispatchEvent(new PointerEvent(type, { pointerId, pointerType: 'touch', clientX: box.left + x, clientY: box.top + y, bubbles: true, cancelable: true }));
+  const name = () => page.$('.su-preview__name').textContent;
+  touch('pointerdown', 1, 200);
+  touch('pointermove', 1, 100);
+  touch('pointerup', 1, 100);
+  eq(name(), 'b.webp');
+  touch('pointerdown', 1, 100);
+  touch('pointerup', 1, 120);
+  eq(name(), 'b.webp', 'короткое движение не листает');
+
+  touch('pointerdown', 1, 150);
+  touch('pointerdown', 2, 250);
+  touch('pointermove', 1, 100);
+  touch('pointermove', 2, 300);
+  ok(page.$('.su-preview__image').style.transform.includes('scale(2)'), page.$('.su-preview__image').style.transform);
+  touch('pointerup', 2, 300);
+  touch('pointermove', 1, 250);
+  touch('pointerup', 1, 250);
+  eq(name(), 'b.webp', 'увеличенная не листается');
+  button(page, 'Увеличить').click();
+  ok(page.$('.su-preview__image').style.transform.includes('scale(3)'));
+});
+
+test('скачивается файл с исходным именем и расширением настоящего файла', () => {
+  const page = mountFake({ max: 3, items: [item('фото.png', { stored: 'abc.webp' })] });
+  page.$('.su-file__name').click();
+  eq(page.$('a[download]').getAttribute('download'), 'фото.webp');
 });

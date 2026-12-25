@@ -9,7 +9,7 @@ const COLLAPSED = 5;
 /** Итог, строки файлов, порядок и «Показать» / «Скрыть» */
 export function createList(field, openPreview) {
   const total = el('span.su-list__total');
-  const saved = badge('success');
+  const saved = badge('success', '', true);
   const summary = el('div.su-list__summary', {}, [total, saved]);
   const list = el('ul.su-list__items');
   const status = el('span.su-hidden', { role: 'status' });

@@ -12,7 +12,7 @@ echo $uploader->form->render(new Field(Field::IMAGE, 'news/', max: 1), 'photo', 
 | `token` | — | CSRF-токен для заголовка `X-CSRF-Token` |
 | `title`, `text` | пусто | заголовок и пояснение |
 | `valueFormat` | `name` | что писать в значение: `name` — имя, `url` — адрес |
-| `compress` | `true` | сжимать, пока пользователь не выбрал сам |
+| `compress` | `true` | сжимать, пока пользователь не выбрал сам; если сменить настройку, прежний выбор не действует |
 | `readonly` | `false` | только просмотр |
 | `theme` | пусто | `light` или `dark`; без настройки — по `data-theme` страницы |
 
@@ -29,9 +29,10 @@ echo $uploader->form->render(new Field(Field::IMAGE, 'news/', max: 1), 'photo', 
 ```js
 const field = SimflexUploader.get(document.querySelector('.sf-uploader'));
 field.isBusy;            // идёт загрузка: если форма отправляется скриптом, проверьте сами
+field.failed;            // файл, который не загрузился, или null: проверьте так же
 field.addFiles(files);
 ```
 
 ## Оформление
 
-Шрифт — `--su-font`, цвета — переменные `--su-*` из `resources/css/tokens.css`; если на странице есть переменные Simflex `--color-*`, берутся они.
+Шрифт — `--su-font`, по умолчанию Inter: пакет его не подключает, без него на странице будет системный. Цвета — переменные `--su-*` из `resources/css/tokens.css`; если на странице есть переменные Simflex `--color-*`, берутся они.

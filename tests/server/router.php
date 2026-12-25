@@ -4,13 +4,14 @@
 
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
+use Simflex\Uploader\Incoming;
 use Simflex\Uploader\RemoteFile;
 use Simflex\Uploader\Settings;
 use Simflex\Uploader\Tests\Support\TestAccess;
 use Simflex\Uploader\Uploader;
 
 $root = (string)getenv('UPLOADER_ROOT');
-$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$path = rawurldecode((string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
 
 if ($path === '/redirect') {
     header('Location: ' . $_GET['to'], true, 302);
@@ -27,6 +28,12 @@ $settings = Settings::fromArray([
     'secret' => 'test-secret-0123456789', 'maxImage' => 100_000,
 ]);
 $uploader = new class ($settings, new TestAccess()) extends Uploader {
+    protected function incoming(mixed $file, int $maxSize): Incoming
+    {
+        file_put_contents(getenv('UPLOADER_ROOT') . '/session-status', session_status());
+        return parent::incoming($file, $maxSize);
+    }
+
     protected function remote(): RemoteFile
     {
         return new class ($this->settings) extends RemoteFile {
@@ -38,6 +45,10 @@ $uploader = new class ($settings, new TestAccess()) extends Uploader {
         };
     }
 };
+if (isset($_GET['session'])) {
+    session_save_path($root);
+    session_start();
+}
 if (isset($_GET['warning'])) {
     ini_set('display_errors', '1');
     ob_start();

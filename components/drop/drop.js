@@ -32,6 +32,11 @@ export function listenDrop(field) {
     if (!hasFiles(event) || field.isReadonly) return;
     event.preventDefault();
     event.stopPropagation();
+    // поверх поля открыто окно: файл, брошенный на него, не добавляем и страницу не меняем
+    if (event.target.closest('.su-dialog')) {
+      event.dataTransfer.dropEffect = 'none';
+      return;
+    }
     handler(event);
   }, true);
   on('dragenter', () => { depth += 1; light(true); });

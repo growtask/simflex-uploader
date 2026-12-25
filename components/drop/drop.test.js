@@ -43,3 +43,15 @@ test('нажатие на зону открывает выбор один раз
   eq(clicks, 2);
   ok($('dialog[open]'));
 });
+
+test('файл, брошенный на открытое окно, в поле не попадает', () => {
+  const { root, field, $ } = mountFake({ max: 3, items: [{ value: 'a.webp', name: 'a.webp', url: '/dist/icons/close.svg', own: true }] });
+  $('.su-file__name').click();
+  const data = new DataTransfer();
+  data.items.add(makeFile('b.png'));
+  const event = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data });
+  $('.su-preview__stage').dispatchEvent(event);
+  ok(event.defaultPrevented, 'страница не должна открыть файл');
+  eq(field.items.length, 1);
+  ok(!root.classList.contains('is-over'));
+});

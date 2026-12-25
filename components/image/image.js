@@ -78,13 +78,20 @@ export function createTile(field, openPreview) {
   const image = el('img.su-tile__image', { alt: '' });
   const open = el('button.su-tile__open', { type: 'button', onclick: () => openPreview(field.items[0]) });
   const remove = field.isReadonly ? null : el('button.su-tile__remove', { type: 'button', onclick: () => field.remove(field.items[0]) }, icon('close'));
+  const broken = icon('notepad-text');
   const loader = icon('loader');
   const hasAlt = badge('accent', 'ALT');
   const noAlt = badge('error', 'Без alt');
   const percent = badge('success');
   const work = badge('accent', 'Сжатие…');
-  const node = el('div.su-tile', { hidden: true }, [image, open, loader, remove, el('span.su-tile__badges', {}, [hasAlt, noAlt, percent, work])]);
-  image.addEventListener('error', () => { node.hidden = true; });
+  const node = el('div.su-tile', { hidden: true }, [image, broken, open, loader, remove, el('span.su-tile__badges', {}, [hasAlt, noAlt, percent, work])]);
+  // картинка не открылась: плитка остаётся, иначе удалить или заменить её было бы нечем
+  image.addEventListener('error', () => setBroken(true));
+  const setBroken = (isBroken) => {
+    broken.hidden = !isBroken;
+    image.hidden = isBroken;
+  };
+  setBroken(false);
 
   let shown = '';
   const update = () => {
@@ -93,6 +100,7 @@ export function createTile(field, openPreview) {
     if (source !== shown) {
       shown = source;
       node.hidden = !source;
+      setBroken(false);
       if (source) image.src = source;
       else image.removeAttribute('src');
     }

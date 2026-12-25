@@ -67,8 +67,9 @@ export function createFileRow(field, item, { extra = [], onOpen = null } = {}) {
   return { node, item, update };
 }
 
-export function badge(style, text = '') {
-  return el(`span.su-badge${style ? `.su-badge_${style}` : ''}`, {}, text);
+/** isWide — отметка с большими полями: итог, просмотр, папка */
+export function badge(style, text = '', isWide = false) {
+  return el(`span.su-badge${style ? `.su-badge_${style}` : ''}${isWide ? '.su-badge_wide' : ''}`, {}, text);
 }
 
 /** Квадрат 48×48: картинка или обложка, а без неё — значок; поверх — ход загрузки */

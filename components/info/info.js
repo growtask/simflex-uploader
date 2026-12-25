@@ -13,7 +13,8 @@ export function createInfo(field) {
   const hint = getHint(field);
   const text = el('span.su-info__text', { role: 'status' }, hint);
   const counter = field.isMultiple ? el('span.su-info__counter') : null;
-  const node = el('div.su-info', {}, [icon('info'), text, counter]);
+  const mark = icon('info');
+  const node = el('div.su-info', {}, [mark, text, counter]);
   const count = () => {
     if (!counter) return;
     setText(counter, `${field.items.length} / ${field.config.max}`);
@@ -21,6 +22,7 @@ export function createInfo(field) {
   };
   field.on('info', (message) => {
     node.classList.toggle('is-error', Boolean(message));
+    mark.className = `su-icon su-icon_${message ? 'alert' : 'info'}`;
     setText(text, message || hint);
   });
   field.on('items', count);

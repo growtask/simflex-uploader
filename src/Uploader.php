@@ -5,7 +5,9 @@ namespace Simflex\Uploader;
 use Simflex\Uploader\Contract\Access;
 use Simflex\Uploader\Contract\AltStore;
 use Simflex\Uploader\Contract\Logger;
+use Simflex\Uploader\Contract\NameStore;
 use Simflex\Uploader\Contract\Usage;
+use Simflex\Uploader\Storage\JsonNameStore;
 use Simflex\Uploader\Video\Queue;
 
 /**
@@ -19,13 +21,16 @@ class Uploader
     public readonly Library $library;
     public readonly Form $form;
     private readonly ChunkUpload $chunks;
+    private readonly NameStore $names;
     private bool $answered = false;
+    private bool $isResponding = false;
 
     /**
      * @param Queue|null $queue Без очереди видео принимаются, но не сжимаются и остаются без обложки
      * @param AltStore|null $alts Без него подписи к картинкам в поле не показываются
      * @param \Closure|null $startWorker Запускает Queue::runAll() отдельным процессом; без него задачи берёт cron
      * @param Usage|null $usage Без него удалять файлы из библиотеки нельзя
+     * @param NameStore|null $names Без него исходные имена файлов хранятся в tmpDir/names.json
      */
     public function __construct(
         public readonly Settings $settings,
@@ -35,10 +40,12 @@ class Uploader
         private readonly ?Logger $logger = null,
         private readonly ?\Closure $startWorker = null,
         ?Usage $usage = null,
+        ?NameStore $names = null,
     ) {
         $this->images = new ImageStore($settings);
         $this->library = new Library($settings, $usage);
         $this->chunks = new ChunkUpload($settings);
+        $this->names = $names ?? new JsonNameStore($settings->tmpDir . '/names.json');
         $this->form = new Form($this);
     }
 
@@ -71,6 +78,7 @@ class Uploader
             $this->send(Response::error('Ошибка на сервере', 500));
         });
 
+        $this->isResponding = true;
         $response = $this->handle($_POST, $_FILES, $_SERVER);
         $this->answered = true;
         $this->send($response);
@@ -94,6 +102,10 @@ class Uploader
             if (!is_string($token) || !$this->access->isTokenValid($token)) {
                 throw new UploadException('Форма устарела, обновите страницу', 403);
             }
+            // открытая сессия держала бы остальные запросы пользователя до конца загрузки
+            if ($this->isResponding && session_status() === PHP_SESSION_ACTIVE) {
+                session_write_close();
+            }
 
             return new Response(['success' => true] + match ($post['action'] ?? '') {
                 'image' => $this->uploadImage($post, $files),
@@ -108,6 +120,8 @@ class Uploader
                 default => throw new UploadException('Неизвестное действие', 400),
             });
         } catch (UploadException $e) {
+            $cause = $e->getPrevious();
+            $cause && $this->logger?->error($e->getMessage() . ': ' . $cause->getMessage());
             return Response::error($e->getMessage(), $e->status);
         } catch (\Throwable $e) {
             $this->logger?->error($e->getMessage() . ' в ' . $e->getFile() . ':' . $e->getLine());
@@ -136,12 +150,21 @@ class Uploader
     }
 
     /**
+     * Имя, с которым файл загрузил пользователь; пусто — неизвестно
+     */
+    public function getOriginalName(string $dir, string $name): string
+    {
+        return $name === '' ? '' : $this->names->get($dir, $name);
+    }
+
+    /**
      * Удаляет картинку, её копии и alt. Проверить, что на неё не ссылаются другие записи, должен сайт
      */
     public function deleteImage(string $dir, string $name): void
     {
         $this->images->delete($dir, $name);
         $this->setAlt($dir, $name, '');
+        $this->setOriginalName($dir, $name, '');
     }
 
     /**
@@ -157,6 +180,7 @@ class Uploader
             $path = $this->settings->filesDir . '/' . $item;
             is_file($path) && unlink($path);
         }
+        $this->setOriginalName('', $name, '');
     }
 
     protected function incoming(mixed $file, int $maxSize): Incoming
@@ -194,6 +218,7 @@ class Uploader
         } finally {
             $temporary !== null && @unlink($temporary);
         }
+        $this->setOriginalName($field->dir, $result['name'], $name);
 
         return ['original' => $name] + $this->withUrls($field, $result);
     }
@@ -214,6 +239,9 @@ class Uploader
         $result = $this->images->convert($field->dir, $name, $compress, $format);
         if ($result['name'] !== $name && ($alt = $this->getAlt($field->dir, $name)) !== '') {
             $this->setAlt($field->dir, $result['name'], $alt);
+        }
+        if ($result['name'] !== $name && ($original = $this->getOriginalName($field->dir, $name)) !== '') {
+            $this->setOriginalName($field->dir, $result['name'], $original);
         }
 
         return $this->withUrls($field, $result);
@@ -272,7 +300,21 @@ class Uploader
             throw new \RuntimeException("Не удалось сохранить $target");
         }
 
+        $this->setOriginalName('', $name, basename($path));
+
         return ['original' => basename($path)] + $this->finishFile($name, $size, $field, ($post['compress'] ?? '') === '1');
+    }
+
+    private function setOriginalName(string $dir, string $name, string $original): void
+    {
+        $original = trim((string)preg_replace('~[\x00-\x1f\x7f]~', '', mb_scrub($original, 'UTF-8')));
+        $original = (string)preg_replace('~^.*[/\\\\]~s', '', $original);
+        try {
+            $this->names->set($dir, $name, mb_substr($original, 0, NameStore::MAX_LENGTH, 'UTF-8'));
+        } catch (\Throwable $e) {
+            // файл уже загружен: без исходного имени он останется рабочим
+            $this->logger?->error('Исходное имя файла: ' . $e->getMessage());
+        }
     }
 
     private function withUrls(Field $field, array $result): array
@@ -303,7 +345,11 @@ class Uploader
             $this->access->getOwner(),
             $post,
             $part,
-            fn(string $name, int $size): array => $this->finishFile($name, $size, $field, ($post['compress'] ?? '') === '1'),
+            function (string $name, int $size) use ($field, $post): array {
+                $this->setOriginalName('', $name, self::text($post, 'file_name'));
+
+                return $this->finishFile($name, $size, $field, ($post['compress'] ?? '') === '1');
+            },
         );
 
         return $result === null ? ['done' => false] : ['done' => true] + $result;
@@ -317,6 +363,7 @@ class Uploader
             'size' => $size,
             'poster' => null,
             'job' => null,
+            'skipped' => false,
         ];
         if (!$this->queue || !Settings::isVideo($name)) {
             return $result;
@@ -325,7 +372,9 @@ class Uploader
         // файл уже загружен: сбой обложки или очереди загрузку не отменяет
         $this->queue->makePoster($name);
         $result['poster'] = $this->queue->posterUrl($name);
-        if ($compress) {
+        if ($compress && !$this->queue->canCompress($name, $field->ref)) {
+            $result['skipped'] = true;
+        } elseif ($compress) {
             try {
                 $result['job'] = $this->queue->enqueue($name, $field->ref)->id;
                 $this->startWorker && ($this->startWorker)();

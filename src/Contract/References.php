@@ -3,7 +3,7 @@
 namespace Simflex\Uploader\Contract;
 
 /**
- * Ссылки на файлы в данных сайта. $ref — строка, которую сервер сам задал полю (Uploader::field())
+ * Ссылки на файлы в данных сайта. $ref — строка, которую сервер сам задал полю (Field::$ref)
  */
 interface References
 {

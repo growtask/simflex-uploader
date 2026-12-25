@@ -77,6 +77,13 @@ class HttpTest extends TestCase
         $this->assertFileExists($this->root . $data['url']);
     }
 
+    public function testSessionIsReleasedBeforeUpload(): void
+    {
+        $this->send(['action' => 'image', 'field' => $this->field(Field::IMAGE), 'file' => new \CURLFile($this->image('a.png'))], '?session=1');
+        $this->assertNotEmpty(glob($this->root . '/sess_*'));
+        $this->assertSame((string)PHP_SESSION_NONE, file_get_contents($this->root . '/session-status'));
+    }
+
     public function testBigFileInParts(): void
     {
         $content = random_bytes(2_500_000);
@@ -115,6 +122,7 @@ class HttpTest extends TestCase
     public function testRemoteImage(): void
     {
         $this->image('remote/pic.png');
+        $this->image('remote/кот.png');
         $this->put('remote/page.html', '<h1>не картинка</h1>');
         $this->put('remote/big.png', str_repeat('x', 200_000));
         // отдельный сервер: встроенный сервер PHP на Windows обслуживает один запрос за раз
@@ -127,6 +135,8 @@ class HttpTest extends TestCase
 
         [$status, $data] = $get("$base/pic.png");
         $this->assertSame([200, 'pic.png'], [$status, $data['original'] ?? $data]);
+        [$status, $data] = $get("$base/кот.png");
+        $this->assertSame([200, 'кот.png'], [$status, $data['original'] ?? $data]);
         $this->assertSame(200, $get("$base/redirect?to=/pic.png")[0]);
         $this->assertSame(422, $get("$base/page.html")[0]);
         $this->assertSame(422, $get("$base/none.png")[0]);

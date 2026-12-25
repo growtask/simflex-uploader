@@ -3,6 +3,7 @@
 namespace Simflex\Uploader\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use Simflex\Uploader\Idn;
 use Simflex\Uploader\Library;
 use Simflex\Uploader\RemoteFile;
 use Simflex\Uploader\Tests\Support\TestCase;
@@ -64,6 +65,17 @@ class SourcesTest extends TestCase
     {
         $this->expectExceptionMessage('отключена');
         (new RemoteFile($this->settings(['remote' => false])))->download('http://93.184.216.34/a.png');
+    }
+
+    public function testDomainNotInLatin(): void
+    {
+        foreach (['президент.рф' => 'xn--d1abbgf6aiiy.xn--p1ai', 'münchen.de' => 'xn--mnchen-3ya.de', '例え.jp' => 'xn--r8jz45g.jp', 'example.com' => 'example.com'] as $host => $ascii) {
+            $this->assertSame($ascii, Idn::host($host));
+        }
+        // пример из RFC 3492
+        $this->assertSame('b1abfaaepdrnnbgefbadotcwatmq2g4l', Idn::encode('почемужеонинеговорятпорусски'));
+        $this->assertSame('https://xn--e1afmkfd.xn--p1ai:443/%D1%8F.jpg?q=%D1%8F', Idn::url('https://Пример.рф:443/я.jpg?q=я'));
+        $this->assertSame('https://example.com/a%20b.jpg', Idn::url('https://example.com/a%20b.jpg'));
     }
 
     public function testPublicIp(): void

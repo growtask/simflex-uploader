@@ -123,6 +123,58 @@ class UploaderTest extends TestCase
         $this->assertSame([], $this->files('uf/files'));
     }
 
+    public function testOriginalNameSurvivesReload(): void
+    {
+        $items = fn(Field $field, string $value): array => json_decode(html_entity_decode(explode('"', explode('data-uploader="', $this->uploader->form->render($field, 'f', $value))[1])[0], ENT_QUOTES), true)['items'][0];
+        $image = new Field(Field::IMAGE, 'news/');
+        $name = $this->request(['action' => 'image', 'field' => $this->uploader->sign($image)], $this->image('фото.png'))->data['name'];
+        $this->assertSame(['фото.png', $name], [$items($image, $name)['name'], $items($image, $name)['stored']]);
+        $new = $this->request(['action' => 'convert', 'field' => $this->uploader->sign($image), 'name' => $name, 'format' => 'jpg'])->data['name'];
+        $this->assertSame('фото.png', $items($image, $new)['name']);
+
+        $file = new Field(Field::FILE);
+        $name = $this->request([
+            'action' => 'chunk', 'field' => $this->uploader->sign($file), 'upload_id' => str_repeat('b', 32), 'file_name' => "C:\\папка\\Прайс\n.pdf",
+            'file_size' => '3', 'chunk_index' => '0', 'chunk_count' => '1',
+        ], $this->put('part', 'abc'))->data['name'];
+        $this->assertSame('Прайс.pdf', $items($file, $name)['name']);
+
+        $this->uploader->deleteFile($name);
+        $this->uploader->deleteImage('news/', $new);
+        $this->assertSame(['', ''], [$this->uploader->getOriginalName('', $name), $this->uploader->getOriginalName('news/', $new)]);
+    }
+
+    public function testFinishedJobsAreCleaned(): void
+    {
+        $store = new JsonJobStore($this->root . '/tmp/clean.json');
+        $old = time() - JsonJobStore::KEEP_SECONDS - 1;
+        $store->save(new Job(0, 'done.mp4', 'done.mp4', status: Job::DONE, updatedAt: $old));
+        $store->save(new Job(0, 'a.mov', 'a.mp4', status: Job::DONE, updatedAt: $old));
+        $store->save(new Job(0, 'wait.mp4', 'wait.mp4', updatedAt: $old));
+        $store->save(new Job(0, 'new.mp4', 'new.mp4', status: Job::DONE, updatedAt: time()));
+        $this->assertNull($store->findByName('done.mp4'));
+        $this->assertSame(['a.mov', 'wait.mp4', 'new.mp4'], [$store->findByName('a.mp4')?->original, $store->findByName('wait.mp4')?->name, $store->findByName('new.mp4')?->name]);
+    }
+
+    public function testVideoInWorkIsKnownAfterReload(): void
+    {
+        $this->put('uf/files/a.mp4', str_repeat('x', 100));
+        $job = $this->uploader->queue->enqueue('a.mp4');
+        $field = new Field(Field::FILE);
+        $this->assertStringContainsString('&quot;job&quot;:' . $job->id, $this->uploader->form->render($field, 'f', 'a.mp4'));
+        $this->uploader->queue->runAll();
+        $this->assertStringContainsString('&quot;job&quot;:null', $this->uploader->form->render($field, 'f', 'a.mp4'));
+    }
+
+    public function testVideoThatCannotBeCompressedIsReported(): void
+    {
+        $data = $this->request([
+            'action' => 'chunk', 'field' => $this->uploader->sign(new Field(Field::FILE)), 'upload_id' => str_repeat('c', 32), 'file_name' => 'a.mov',
+            'file_size' => '3', 'chunk_index' => '0', 'chunk_count' => '1', 'compress' => '1',
+        ], $this->put('part', 'abc'))->data;
+        $this->assertSame([null, true], [$data['job'], $data['skipped']]);
+    }
+
     public function testVideoWithoutCompression(): void
     {
         $this->assertNull($this->sendVideo('0')->data['job']);

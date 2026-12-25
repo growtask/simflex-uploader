@@ -57,19 +57,29 @@ function createButton({ text = '', label = '', iconName = '', iconRight = '', st
   return button;
 }
 
-/** Меняет подпись и значок; loading не даёт нажать, но оставляет фокус на кнопке */
-function setButton(button, { text, iconName, loading = false }) {
+/** Меняет подпись и значок; loading не даёт нажать, но оставляет фокус на кнопке; done — зелёная, «Готово» */
+function setButton(button, { text, iconName, loading = false, done = false }) {
   const label = button.querySelector('.su-btn__text');
   if (label && text !== undefined && label.textContent !== text) label.textContent = text;
   const mark = button.querySelector('.su-icon');
   if (mark && iconName) mark.className = `su-icon su-icon_${iconName}`;
   button.classList.toggle('is-loading', loading);
+  button.classList.toggle('is-done', done);
   button.setAttribute('aria-disabled', String(loading));
 }
 
 /** «Выбрать файлы» — вместо зоны перетаскивания на телефоне и планшете */
 function createChooseButton(field, choose) {
-  return createButton({ text: field.isMultiple ? 'Выбрать файлы' : 'Выбрать файл', iconName: 'paperclip', style: 'primary', onclick: choose, className: 'su-choose' });
+  const text = field.isMultiple ? 'Выбрать файлы' : 'Выбрать файл';
+  const button = createButton({ text, iconName: 'paperclip', style: 'primary', className: 'su-choose', onclick: () => {
+    if (!button.classList.contains('is-loading')) choose();
+  } });
+  field.on('progress', () => {
+    // в поле на несколько файлов можно добавлять ещё, пока грузятся первые
+    const loading = field.isBusy && !field.isMultiple;
+    setButton(button, loading ? { text: 'Загрузка', iconName: 'dots', loading } : { text, iconName: 'paperclip' });
+  });
+  return button;
 }
 
 // components/action/action.js
@@ -93,7 +103,7 @@ function createCompressAction(run, size = 'm') {
       clearTimeout(timer);
       setButton(button, { text: 'Сжатие…', iconName: 'loader', loading: true });
       const isGood = await run();
-      setButton(button, isGood ? { text: 'Сжато', iconName: 'check' } : { text: 'Сжать', iconName: 'minimize' });
+      setButton(button, isGood ? { text: 'Сжато', iconName: 'check', done: true } : { text: 'Сжать', iconName: 'minimize' });
       timer = setTimeout(() => setButton(button, { text: 'Сжать', iconName: 'minimize' }), DONE_TIME);
     },
   });
@@ -133,6 +143,11 @@ function listenDrop(field) {
     if (!hasFiles(event) || field.isReadonly) return;
     event.preventDefault();
     event.stopPropagation();
+    // поверх поля открыто окно: файл, брошенный на него, не добавляем и страницу не меняем
+    if (event.target.closest('.su-dialog')) {
+      event.dataTransfer.dropEffect = 'none';
+      return;
+    }
     handler(event);
   }, true);
   on('dragenter', () => { depth += 1; light(true); });
@@ -189,19 +204,21 @@ function createFormat(field) {
   const { formats } = field.config;
   const menuId = makeId('format');
   let timer = 0;
-  const title = () => `В формат ${formatName(field.format || formats[0])}`;
+  // пока формат не выбран, его решает сервер: при сжатии — WebP, без сжатия — свой у каждой картинки
+  const current = () => field.format || (field.compress && formats.includes('webp') ? 'webp' : '');
+  const title = () => (current() ? `В формат ${formatName(current())}` : 'Выбрать формат');
   const button = createButton({ text: title(), iconRight: 'chevron-down', onclick: () => toggle(menu.hidden) });
   button.setAttribute('aria-haspopup', 'menu');
   button.setAttribute('aria-controls', menuId);
   const items = formats.map((format) => el('button.su-format__item', { type: 'button', role: 'menuitemradio', tabindex: '-1', onclick: () => choose(format) }, [
-    el('span', {}, formatName(format)),
     icon('check'),
+    el('span', {}, formatName(format)),
   ]));
   const menu = el('div.su-format__menu', { id: menuId, role: 'menu', 'aria-label': 'Формат картинок', hidden: true }, items);
   const node = el('div.su-format', {}, [button, menu]);
 
   const mark = () => items.forEach((item, index) => {
-    const isActive = (field.format || formats[0]) === formats[index];
+    const isActive = current() === formats[index];
     item.classList.toggle('is-active', isActive);
     item.setAttribute('aria-checked', String(isActive));
   });
@@ -219,14 +236,18 @@ function createFormat(field) {
     menu.classList.toggle('is-up', bottom > window.innerHeight && button.getBoundingClientRect().top > height);
     (items.find((item) => item.classList.contains('is-active')) || items[0]).focus();
   };
+  const showIdle = () => {
+    clearTimeout(timer);
+    setButton(button, { text: title(), iconName: 'chevron-down' });
+  };
   const choose = async (format) => {
     toggle(false);
     button.focus();
     clearTimeout(timer);
     setButton(button, { text: 'Конвертация…', iconName: 'loader', loading: true });
     const isGood = await field.setFormat(format);
-    setButton(button, isGood ? { text: 'Готово', iconName: 'check' } : { text: title(), iconName: 'chevron-down' });
-    timer = setTimeout(() => setButton(button, { text: title(), iconName: 'chevron-down' }), DONE_TIME);
+    setButton(button, isGood ? { text: 'Готово', iconName: 'check', done: true } : { text: title(), iconName: 'chevron-down' });
+    timer = setTimeout(showIdle, DONE_TIME);
   };
   node.addEventListener('keydown', (event) => {
     if (menu.hidden) return;
@@ -245,7 +266,7 @@ function createFormat(field) {
     }
   });
   button.setAttribute('aria-expanded', 'false');
-  setText(button.querySelector('.su-btn__text'), title());
+  field.on('settings', () => { if (!button.classList.contains('is-loading')) showIdle(); });
   return node;
 }
 
@@ -353,17 +374,29 @@ function pause(ms, signal) {
   });
 }
 
-/** Файл частями: часть при сбое связи отправляется до трёх раз, при отмене сервер удаляет загруженное */
-async function sendChunks(config, file, { signal, compress, onProgress }) {
-  const id = makeUploadId();
+/** Удаляет на сервере принятые части */
+function cancelChunks(config, upload) {
+  if (!upload.id) return;
+  send(config, { action: 'cancel', upload_id: upload.id }).catch(() => {});
+  Object.assign(upload, { id: '', index: 0 });
+}
+
+/**
+ * Файл частями: часть при сбое связи отправляется до трёх раз. upload — { id, index }: после сбоя по нему можно продолжить
+ * с непринятой части; при отмене и отказе сервера загруженное удаляется
+ */
+async function sendChunks(config, file, { signal, compress, onProgress, upload = { id: '', index: 0 } }) {
+  const isResumed = upload.id !== '';
+  if (!isResumed) upload.id = makeUploadId();
   const size = config.partSize;
   const count = Math.max(1, Math.ceil(file.size / size));
   try {
-    for (let index = 0; index < count; index += 1) {
+    for (let { index } = upload; index < count; index += 1) {
+      upload.index = index;
       const start = index * size;
       const answer = await sendPart(config, {
         action: 'chunk',
-        upload_id: id,
+        upload_id: upload.id,
         file_name: file.name,
         file_size: file.size,
         chunk_index: index,
@@ -373,9 +406,12 @@ async function sendChunks(config, file, { signal, compress, onProgress }) {
       }, signal, (loaded) => onProgress(Math.min(start + loaded, file.size)));
       if (answer.done) return answer;
     }
+    cancelChunks(config, upload);
+    // пока ждали «Повторить», сервер мог удалить старые части: начинаем заново
+    if (isResumed) return await sendChunks(config, file, { signal, compress, onProgress, upload });
     throw new RequestError('Файл загружен не полностью, попробуйте ещё раз', { retry: true });
   } catch (error) {
-    send(config, { action: 'cancel', upload_id: id }).catch(() => {});
+    if (!error.retry) cancelChunks(config, upload);
     throw error;
   }
 }
@@ -403,9 +439,12 @@ const STATE = { READY: 'ready', WAIT: 'wait', UPLOAD: 'upload', WORK: 'work', ER
 
 let lastItem = 0;
 
+// выбор запоминается отдельно для каждой настройки сервера: сменилась она — прежний выбор не действует
+const compressKey = (fallback) => `${COMPRESS_KEY}-${fallback ? 'on' : 'off'}`;
+
 function readCompress(fallback) {
   try {
-    const saved = localStorage.getItem(COMPRESS_KEY);
+    const saved = localStorage.getItem(compressKey(fallback));
     return saved === null ? fallback : saved === '1';
   } catch {
     return fallback;
@@ -430,6 +469,8 @@ class Field {
     /** Формат, который выбрал пользователь; пусто — решает сервер */
     this.format = '';
     this.items = config.items.map((data) => this.#createItem({ ...data, state: STATE.READY }));
+    // страницу открыли заново, а видео ещё сжимается
+    this.resume();
   }
 
   get root() { return this.#root; }
@@ -471,6 +512,9 @@ class Field {
   get ready() { return this.items.filter((item) => item.value !== ''); }
 
   get isBusy() { return this.items.some((item) => [STATE.WAIT, STATE.UPLOAD, STATE.WORK].includes(item.state) && !item.value); }
+
+  /** Файл, который не загрузился: форма без него отправиться не должна */
+  get failed() { return this.items.find((item) => item.state === STATE.ERROR && !item.value) || null; }
 
   /** Сколько файлов ещё можно добавить; поле на один файл заменяет его */
   get room() { return this.isMultiple ? Math.max(0, this.config.max - this.items.length) : 1; }
@@ -547,7 +591,7 @@ class Field {
     this.#add(good.map((file) => ({
       name: file.name,
       size: file.size,
-      source: { file },
+      source: { file, upload: { id: '', index: 0 } },
       blob: this.isImage ? URL.createObjectURL(file) : '',
     })), errors);
   }
@@ -639,12 +683,13 @@ class Field {
       } else if (library) {
         answer = await send(this.config, { action: 'file', compress: flag, library }, { signal });
       } else {
-        answer = await sendChunks(this.config, file, { signal, compress, onProgress });
+        answer = await sendChunks(this.config, file, { signal, compress, onProgress, upload: item.source.upload });
       }
       if (signal.aborted) return;
       this.#apply(item, answer);
       item.replaced = null;
       item.source = null;
+      if (answer.skipped) this.#update(item, { note: 'Без сжатия: сжимаются только видео MP4' });
       if (answer.job) this.#watchVideo(item, answer.job);
       this.#save();
     } catch (error) {
@@ -674,6 +719,8 @@ class Field {
   #stop(item) {
     if (item.abort) item.abort.abort();
     clearTimeout(item.timer);
+    // части, которые ждали «Повторить», больше не нужны; идущую загрузку отменяет abort
+    if (item.state !== STATE.UPLOAD && item.source && item.source.upload) cancelChunks(this.config, item.source.upload);
     item.removed = true;
     if (item.blob) URL.revokeObjectURL(item.blob);
     item.blob = '';
@@ -714,7 +761,7 @@ class Field {
   setCompress(value) {
     this.compress = value;
     try {
-      localStorage.setItem(COMPRESS_KEY, value ? '1' : '0');
+      localStorage.setItem(compressKey(Boolean(this.config.compress)), value ? '1' : '0');
     } catch {
       // хранилище закрыто: выбор действует до перезагрузки
     }
@@ -801,6 +848,7 @@ class Field {
 
   /** Поле вернули на страницу */
   resume() {
+    if (this.isReadonly) return;
     this.items.filter((item) => item.job).forEach((item) => this.#watchVideo(item, item.job));
   }
 }
@@ -870,8 +918,9 @@ function createFileRow(field, item, { extra = [], onOpen = null } = {}) {
   return { node, item, update };
 }
 
-function badge(style, text = '') {
-  return el(`span.su-badge${style ? `.su-badge_${style}` : ''}`, {}, text);
+/** isWide — отметка с большими полями: итог, просмотр, папка */
+function badge(style, text = '', isWide = false) {
+  return el(`span.su-badge${style ? `.su-badge_${style}` : ''}${isWide ? '.su-badge_wide' : ''}`, {}, text);
 }
 
 /** Квадрат 48×48: картинка или обложка, а без неё — значок; поверх — ход загрузки */
@@ -974,13 +1023,20 @@ function createTile(field, openPreview) {
   const image = el('img.su-tile__image', { alt: '' });
   const open = el('button.su-tile__open', { type: 'button', onclick: () => openPreview(field.items[0]) });
   const remove = field.isReadonly ? null : el('button.su-tile__remove', { type: 'button', onclick: () => field.remove(field.items[0]) }, icon('close'));
+  const broken = icon('notepad-text');
   const loader = icon('loader');
   const hasAlt = badge('accent', 'ALT');
   const noAlt = badge('error', 'Без alt');
   const percent = badge('success');
   const work = badge('accent', 'Сжатие…');
-  const node = el('div.su-tile', { hidden: true }, [image, open, loader, remove, el('span.su-tile__badges', {}, [hasAlt, noAlt, percent, work])]);
-  image.addEventListener('error', () => { node.hidden = true; });
+  const node = el('div.su-tile', { hidden: true }, [image, broken, open, loader, remove, el('span.su-tile__badges', {}, [hasAlt, noAlt, percent, work])]);
+  // картинка не открылась: плитка остаётся, иначе удалить или заменить её было бы нечем
+  image.addEventListener('error', () => setBroken(true));
+  const setBroken = (isBroken) => {
+    broken.hidden = !isBroken;
+    image.hidden = isBroken;
+  };
+  setBroken(false);
 
   let shown = '';
   const update = () => {
@@ -989,6 +1045,7 @@ function createTile(field, openPreview) {
     if (source !== shown) {
       shown = source;
       node.hidden = !source;
+      setBroken(false);
       if (source) image.src = source;
       else image.removeAttribute('src');
     }
@@ -1022,7 +1079,8 @@ function createInfo(field) {
   const hint = getHint(field);
   const text = el('span.su-info__text', { role: 'status' }, hint);
   const counter = field.isMultiple ? el('span.su-info__counter') : null;
-  const node = el('div.su-info', {}, [icon('info'), text, counter]);
+  const mark = icon('info');
+  const node = el('div.su-info', {}, [mark, text, counter]);
   const count = () => {
     if (!counter) return;
     setText(counter, `${field.items.length} / ${field.config.max}`);
@@ -1030,6 +1088,7 @@ function createInfo(field) {
   };
   field.on('info', (message) => {
     node.classList.toggle('is-error', Boolean(message));
+    mark.className = `su-icon su-icon_${message ? 'alert' : 'info'}`;
     setText(text, message || hint);
   });
   field.on('items', count);
@@ -1043,7 +1102,7 @@ const COLLAPSED = 5;
 /** Итог, строки файлов, порядок и «Показать» / «Скрыть» */
 function createList(field, openPreview) {
   const total = el('span.su-list__total');
-  const saved = badge('success');
+  const saved = badge('success', '', true);
   const summary = el('div.su-list__summary', {}, [total, saved]);
   const list = el('ul.su-list__items');
   const status = el('span.su-hidden', { role: 'status' });
@@ -1199,7 +1258,7 @@ function createFolder(folder, onOpen) {
   return el('li.su-folder', {}, el('button.su-folder__open', { type: 'button', onclick: () => onOpen(folder.path) }, [
     el('span.su-thumb', {}, icon('folder')),
     el('span.su-folder__name', { title: folder.path }, folder.name),
-    el('span.su-badge', {}, countFiles(folder.count)),
+    badge('', countFiles(folder.count), true),
     icon('chevron-right'),
   ]));
 }
@@ -1363,13 +1422,17 @@ function openPicker(field, upload) {
 
 // components/preview/preview.js
 const SCALES = [1, 1.5, 2, 3, 4];
+const MAX_SCALE = SCALES[SCALES.length - 1];
+const SWIPE = 50;
 
 /** Просмотр картинки: листание, масштаб, описание, скачивание, сжатие, удаление */
 function openPreview(field, first) {
   const viewable = () => field.items.filter((item) => item.url || item.blob);
   let item = first;
-  let scale = 0;
+  let factor = 1;
   let shift = { x: 0, y: 0 };
+  const points = new Map();
+  let gesture = null;
   if (!viewable().includes(item)) return null;
 
   const image = el('img.su-preview__image', { alt: '', draggable: 'false' });
@@ -1381,17 +1444,16 @@ function openPreview(field, first) {
   const stage = el('div.su-preview__stage', {}, [image, prev, next, close, el('span.su-preview__zoom', {}, [zoomIn, zoomOut])]);
 
   const name = el('span.su-preview__name');
-  const size = badge('');
-  const dimensions = badge('');
-  const saved = badge('success');
+  const size = badge('', '', true);
+  const dimensions = badge('', '', true);
+  const saved = badge('success', '', true);
   const altId = makeId('alt');
   const alt = el('input.su-input__control', { id: altId, type: 'text', maxlength: 255, placeholder: 'Опишите, что на картинке', autocomplete: 'off' });
   const altNote = el('span.su-preview__note', { role: 'status' });
   const save = createButton({ text: 'Сохранить', style: 'primary', onclick: () => saveAlt() });
   const altBox = el('div.su-preview__alt', {}, [
-    el('label.su-preview__label', { for: altId }, 'Alt-текст'),
+    el('span.su-preview__head', {}, [el('label.su-preview__label', { for: altId }, 'Alt-текст'), altNote]),
     el('span.su-preview__row', {}, [el('span.su-input', {}, alt), save]),
-    altNote,
   ]);
   const download = el('a.su-btn.su-btn_secondary.su-btn_m', {}, [icon('download'), el('span.su-btn__text', {}, 'Скачать')]);
   const compress = createCompressAction(async () => {
@@ -1409,18 +1471,18 @@ function openPreview(field, first) {
   } });
 
   const place = () => {
-    const factor = SCALES[scale];
     // край картинки не уходит внутрь окна
     const maxX = Math.max(0, (image.offsetWidth * factor - stage.clientWidth) / 2);
     const maxY = Math.max(0, (image.offsetHeight * factor - stage.clientHeight) / 2);
     shift = { x: Math.max(-maxX, Math.min(maxX, shift.x)), y: Math.max(-maxY, Math.min(maxY, shift.y)) };
     image.style.transform = `translate(${shift.x}px, ${shift.y}px) scale(${factor})`;
-    stage.classList.toggle('is-zoomed', scale > 0);
-    zoomIn.disabled = scale === SCALES.length - 1;
-    zoomOut.disabled = scale === 0;
+    stage.classList.toggle('is-zoomed', factor > 1);
+    zoomIn.disabled = factor >= MAX_SCALE;
+    zoomOut.disabled = factor <= 1;
   };
   const zoom = (direction) => {
-    scale = Math.max(0, Math.min(SCALES.length - 1, scale + direction));
+    // пальцами можно остановиться между шагами
+    factor = (direction > 0 ? SCALES.find((step) => step > factor) : [...SCALES].reverse().find((step) => step < factor)) || factor;
     place();
   };
   const update = () => {
@@ -1437,7 +1499,7 @@ function openPreview(field, first) {
     saved.hidden = !percent;
     setText(saved, [formatSize(item.size), `−${percent}%`, item.format && formatName(item.format)].filter(Boolean).join(' · '));
     download.href = source;
-    download.setAttribute('download', item.name);
+    download.setAttribute('download', getDownloadName(item));
     const canChange = item.own && !field.isReadonly;
     altBox.hidden = !field.config.alt || !item.own;
     alt.readOnly = field.isReadonly;
@@ -1449,7 +1511,8 @@ function openPreview(field, first) {
   };
   const show = (target) => {
     item = target;
-    scale = 0;
+    factor = 1;
+    points.clear();
     shift = { x: 0, y: 0 };
     alt.value = item.alt;
     setText(altNote, '');
@@ -1476,26 +1539,45 @@ function openPreview(field, first) {
   alt.addEventListener('input', () => setText(altNote, ''));
   alt.addEventListener('keydown', (event) => { if (event.key === 'Enter') saveAlt(); });
 
-  image.addEventListener('pointerdown', (event) => {
-    if (!scale || event.button) return;
+  // один палец двигает увеличенную картинку или листает, два — меняют масштаб; мышь только двигает
+  const startGesture = (canSwipe) => {
+    gesture = { ...measure([...points.values()], stage), factor, shift, canSwipe };
+  };
+  stage.addEventListener('pointerdown', (event) => {
+    if (event.button || event.target.closest('.su-btn') || (event.pointerType === 'mouse' && factor === 1)) return;
     event.preventDefault();
-    image.setPointerCapture(event.pointerId);
-    const start = { x: event.clientX - shift.x, y: event.clientY - shift.y };
-    const move = ({ clientX, clientY }) => {
-      shift = { x: clientX - start.x, y: clientY - start.y };
-      place();
-    };
-    const stop = () => {
-      image.removeEventListener('pointermove', move);
-      image.removeEventListener('pointerup', stop);
-      image.removeEventListener('pointercancel', stop);
-    };
-    image.addEventListener('pointermove', move);
-    image.addEventListener('pointerup', stop);
-    image.addEventListener('pointercancel', stop);
+    stage.setPointerCapture(event.pointerId);
+    points.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    startGesture(points.size === 1 && factor === 1);
   });
-  image.addEventListener('dblclick', () => {
-    scale = scale ? 0 : 2;
+  stage.addEventListener('pointermove', (event) => {
+    if (!points.has(event.pointerId)) return;
+    points.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const now = measure([...points.values()], stage);
+    if (points.size > 1) factor = Math.max(1, Math.min(MAX_SCALE, (gesture.factor * now.distance) / (gesture.distance || 1)));
+    if (factor === 1 && points.size === 1) return;
+    // точка картинки под пальцами остаётся под ними
+    const ratio = factor / gesture.factor;
+    shift = { x: now.x - (gesture.x - gesture.shift.x) * ratio, y: now.y - (gesture.y - gesture.shift.y) * ratio };
+    place();
+  });
+  const stopGesture = (event) => {
+    if (!points.has(event.pointerId)) return;
+    points.delete(event.pointerId);
+    if (points.size) {
+      startGesture(false);
+      return;
+    }
+    if (event.type !== 'pointerup' || !gesture.canSwipe) return;
+    const now = measure([{ x: event.clientX, y: event.clientY }], stage);
+    const [dx, dy] = [now.x - gesture.x, now.y - gesture.y];
+    if (Math.abs(dx) > SWIPE && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
+  };
+  stage.addEventListener('pointerup', stopGesture);
+  stage.addEventListener('pointercancel', stopGesture);
+  stage.addEventListener('dblclick', (event) => {
+    if (event.target.closest('.su-btn')) return;
+    factor = factor > 1 ? 1 : 2;
     place();
   });
 
@@ -1521,6 +1603,19 @@ function openPreview(field, first) {
   show(item);
   close.focus();
   return dialog;
+}
+
+/** Середина касаний относительно центра окна и расстояние между первыми двумя */
+function measure(points, stage) {
+  const box = stage.getBoundingClientRect();
+  const [a, b = a] = points;
+  return { x: (a.x + b.x) / 2 - box.left - box.width / 2, y: (a.y + b.y) / 2 - box.top - box.height / 2, distance: Math.hypot(a.x - b.x, a.y - b.y) };
+}
+
+/** Имя исходное, а расширение — того файла, который скачивается: картинку могли перевести в WebP */
+function getDownloadName({ name, stored }) {
+  const extension = getExtension(stored);
+  return !extension || getExtension(name) === extension ? name : `${name.replace(/\.[^.]*$/, '')}.${extension}`;
 }
 
 // components/url/url.js
@@ -1727,12 +1822,14 @@ function pauseRemoved() {
 
 // форма, отправленная до конца загрузки, потеряла бы файл
 function guardSubmit(event) {
-  const busy = [...live].find((field) => field.isBusy && event.target.contains(field.root));
-  if (!busy) return;
+  const inside = [...live].filter((field) => event.target.contains(field.root));
+  const busy = inside.find((field) => field.isBusy);
+  const field = busy || inside.find((one) => one.failed);
+  if (!field) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  busy.showError('Дождитесь окончания загрузки');
-  busy.root.scrollIntoView({ block: 'nearest' });
+  field.showError(busy ? 'Дождитесь окончания загрузки' : `Файл «${field.failed.name}» не загрузился: повторите загрузку или уберите его`);
+  field.root.scrollIntoView({ block: 'nearest' });
 }
 
 function start() {
@@ -1752,7 +1849,7 @@ function start() {
 /** Что доступно странице */
 const api = {
   init: initAll,
-  /** Поле по корневому элементу: isBusy, items, addFiles(), addUrl(), remove() */
+  /** Поле по корневому элементу: isBusy, failed, items, addFiles(), addUrl(), remove() */
   get: (root) => fields.get(root) || null,
 };
 

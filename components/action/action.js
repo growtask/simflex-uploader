@@ -20,7 +20,7 @@ export function createCompressAction(run, size = 'm') {
       clearTimeout(timer);
       setButton(button, { text: 'Сжатие…', iconName: 'loader', loading: true });
       const isGood = await run();
-      setButton(button, isGood ? { text: 'Сжато', iconName: 'check' } : { text: 'Сжать', iconName: 'minimize' });
+      setButton(button, isGood ? { text: 'Сжато', iconName: 'check', done: true } : { text: 'Сжать', iconName: 'minimize' });
       timer = setTimeout(() => setButton(button, { text: 'Сжать', iconName: 'minimize' }), DONE_TIME);
     },
   });

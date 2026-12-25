@@ -31,7 +31,11 @@ $uploader->respond();                                        // на адрес�
 | `Logger` | журнал ошибок | нет |
 | `References` | поправить имя видео в записях после `.mov` → `.mp4`; без него сжимается только MP4 | нет |
 | `Usage` | используется ли файл библиотеки; без него удалять из неё нельзя | нет |
-| `JobStore`, `AltStore` | хранить задачи и alt в своей базе вместо JSON-файлов | нет |
+| `JobStore`, `AltStore`, `NameStore` | хранить задачи, alt и исходные имена в своей базе вместо JSON-файлов | нет |
+
+Исходные имена файлов без `NameStore` лежат в `tmpDir/names.json`: не очищайте его вместе с временными файлами, иначе в поле появятся имена с диска.
+
+`respond()` закрывает сессию PHP после проверки доступа и токена: пишите в неё до этого вызова.
 
 Все настройки и значения по умолчанию — в конструкторе `Settings`. Неизвестный ключ — ошибка.
 
@@ -47,7 +51,7 @@ $uploader->respond();                                        // на адрес�
 | `file` | `field`, `compress`, `library` — копия файла из библиотеки | то же, что после последней части |
 | `library` | `field`, `path`, `query`, `offset` | `path`, `folders`, `files` (по 100), `more` |
 | `library-delete` | `field`, `path` | |
-| `chunk` | `field`, `compress`, `upload_id` (16–64 знака hex), `file_name`, `file_size`, `chunk_index`, `chunk_count`, `file` | `done`; после последней части — `name`, `url`, `size`, `poster`, `job` |
+| `chunk` | `field`, `compress`, `upload_id` (16–64 знака hex), `file_name`, `file_size`, `chunk_index`, `chunk_count`, `file` | `done`; после последней части — `name`, `url`, `size`, `poster`, `job`, `skipped` (сжать нельзя) |
 | `cancel` | `upload_id` | |
 | `video` | `job` | `status`, `name`, `url`, `poster`, `size_before`, `size_after` |
 
@@ -62,6 +66,7 @@ $uploader->respond();                                        // на адрес�
   наличие на диске. Без этой проверки в базу попадёт всё, что пришлёт браузер.
 - `$uploader->queue->currentName($name)` — вызывать для видео перед записью в базу: пока форма была открыта, `.mov` мог стать `.mp4`.
 - `setAlt()`, `getAlt()` — alt картинки.
+- `getOriginalName($dir, $name)` — имя, с которым файл загрузили; у файлов `$dir` пустая.
 - `deleteImage()`, `deleteFile()` — удаление с копиями и обложкой. Не используется ли файл в других записях, проверяет сайт.
   Загруженное, но не сохранённое в записи, остаётся на диске: чистит его тоже сайт.
 

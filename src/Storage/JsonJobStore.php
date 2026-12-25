@@ -7,6 +7,8 @@ use Simflex\Uploader\Video\Job;
 
 final class JsonJobStore implements JobStore
 {
+    public const KEEP_SECONDS = 30 * 86400;
+
     private readonly JsonFile $file;
 
     public function __construct(string $path)
@@ -17,6 +19,9 @@ final class JsonJobStore implements JobStore
     public function save(Job $job): int
     {
         return $this->file->transaction(static function (array &$data) use ($job): int {
+            // законченные задачи старше месяца не нужны; с новым именем файла — остаются: по ним находится исходное
+            $data = array_filter($data, static fn(array $row): bool => in_array($row['status'], [Job::PENDING, Job::PROCESSING], true)
+                || $row['name'] !== $row['original'] || $row['updatedAt'] > time() - self::KEEP_SECONDS);
             $id = $job->id ?: (int)max([0, ...array_keys($data)]) + 1;
             $data[$id] = ['id' => $id] + get_object_vars($job);
 

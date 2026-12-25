@@ -55,6 +55,14 @@ class Queue
             : null;
     }
 
+    /**
+     * Можно ли сжать: у видео не в MP4 меняется имя, и его должно быть где поправить
+     */
+    public function canCompress(string $name, string $ref = ''): bool
+    {
+        return Settings::extension($name) === 'mp4' || ($this->references && $ref !== '');
+    }
+
     public function enqueue(string $name, string $ref = ''): Job
     {
         $job = new Job(0, $name, $name, $ref, sizeBefore: (int)filesize($this->path($name)), updatedAt: time());
@@ -136,7 +144,7 @@ class Queue
 
         $isMp4 = Settings::extension($job->name) === 'mp4';
         $job->sizeBefore = $job->sizeAfter = (int)filesize($source);
-        if (!$isMp4 && (!$this->references || $job->ref === '')) {
+        if (!$this->canCompress($job->name, $job->ref)) {
             $this->update($job, Job::DONE, 'Пропущено: не MP4, и неизвестно, где поправить имя');
             return;
         }

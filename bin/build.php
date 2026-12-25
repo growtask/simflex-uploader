@@ -51,7 +51,7 @@ $add('resources/js/entry.js');
 $script = $banner . "(() => {\n'use strict';\n\n" . implode("\n", $modules) . "})();\n";
 
 $icons = array_map(static fn(string $path): string => basename($path, '.svg'), glob("$root/resources/icons/*.svg") ?: []);
-$iconRules = implode("\n", array_map(static fn(string $name): string => ".sf-uploader .su-icon_$name { mask-image: url(icons/$name.svg); }", $icons));
+$iconRules = implode("\n", array_map(static fn(string $name): string => ".sf-uploader .su-icon_$name { -webkit-mask-image: url(icons/$name.svg); mask-image: url(icons/$name.svg); }", $icons));
 // button раньше остальных: компоненты уточняют его размеры
 $styles = ["$root/resources/css/tokens.css", "$root/resources/css/base.css", "$root/components/button/button.css"];
 $styles = array_unique([...$styles, ...(glob("$root/components/*/*.css") ?: [])]);

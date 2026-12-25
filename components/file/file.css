@@ -30,6 +30,7 @@
 .sf-uploader .su-thumb.is-error .su-icon { color: var(--su-error-icon); }
 
 .sf-uploader .su-badge { flex: none; padding: 2px 4px; font-size: 13px; line-height: 1.5; white-space: nowrap; color: var(--su-muted); background: var(--su-surface); border-radius: 8px; }
+.sf-uploader .su-badge_wide { padding: 2px 6px; background: var(--su-badge-wide); }
 .sf-uploader .su-badge_accent { color: var(--su-badge-accent-text); background: var(--su-badge-accent); }
 .sf-uploader .su-badge_success { color: var(--su-success-text); background: var(--su-success); }
 .sf-uploader .su-badge_error { color: var(--su-badge-error-text); background: var(--su-badge-error); }

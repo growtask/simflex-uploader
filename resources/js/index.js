@@ -55,12 +55,14 @@ function pauseRemoved() {
 
 // форма, отправленная до конца загрузки, потеряла бы файл
 function guardSubmit(event) {
-  const busy = [...live].find((field) => field.isBusy && event.target.contains(field.root));
-  if (!busy) return;
+  const inside = [...live].filter((field) => event.target.contains(field.root));
+  const busy = inside.find((field) => field.isBusy);
+  const field = busy || inside.find((one) => one.failed);
+  if (!field) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  busy.showError('Дождитесь окончания загрузки');
-  busy.root.scrollIntoView({ block: 'nearest' });
+  field.showError(busy ? 'Дождитесь окончания загрузки' : `Файл «${field.failed.name}» не загрузился: повторите загрузку или уберите его`);
+  field.root.scrollIntoView({ block: 'nearest' });
 }
 
 export function start() {
@@ -80,6 +82,6 @@ export function start() {
 /** Что доступно странице */
 export const api = {
   init: initAll,
-  /** Поле по корневому элементу: isBusy, items, addFiles(), addUrl(), remove() */
+  /** Поле по корневому элементу: isBusy, failed, items, addFiles(), addUrl(), remove() */
   get: (root) => fields.get(root) || null,
 };

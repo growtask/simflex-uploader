@@ -46,7 +46,7 @@ $access = new class implements Access {
 
     public function getOwner(): string
     {
-        return session_id();
+        return (string)$_SESSION['user_id'];     // не session_id(): он меняется, и открытые формы перестали бы работать
     }
 };
 $uploader = new Uploader(new Settings(

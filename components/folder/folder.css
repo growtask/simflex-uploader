@@ -1,8 +1,9 @@
 .sf-uploader .su-folder { border-top: 2px solid var(--su-line); }
 .sf-uploader .su-folder:first-child { border-top-color: transparent; }
-.sf-uploader .su-folder__open { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 0 12px; color: var(--su-text); border-radius: 12px; cursor: pointer; }
+.sf-uploader .su-folder__open { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 0 12px; color: var(--su-text); cursor: pointer; }
+.sf-uploader .su-folder__open > .su-thumb { margin-right: 4px; }
 .sf-uploader .su-folder__name { min-width: 0; overflow: hidden; font-size: 16px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
 .sf-uploader .su-folder__open > .su-icon { margin-left: auto; color: var(--su-title); }
 @media (hover: hover) {
-  .sf-uploader .su-folder__open:hover .su-folder__name { color: var(--su-link); }
+  .sf-uploader .su-folder__open:hover { background: var(--su-row-hover); }
 }

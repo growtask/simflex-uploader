@@ -41,3 +41,13 @@ test('картинка из другой папки показывается, н
   ok(isShown($('.su-file__name')));
   ok(!isShown($('.su-alt')));
 });
+
+test('картинка не открылась: плитка остаётся со значком, её можно удалить', async () => {
+  const { input, $ } = mountFake({ items: [{ value: 'a.webp', name: 'a.webp', url: '/uf/нет.webp', own: true }] });
+  input.value = 'a.webp';
+  await until(() => isShown($('.su-tile .su-icon_notepad-text')));
+  ok(isShown($('.su-tile')));
+  ok(!isShown($('.su-tile__image')));
+  $('.su-tile__remove').click();
+  eq(input.value, '');
+});

@@ -1,4 +1,4 @@
-import { sendChunks } from './chunks.js';
+import { cancelChunks, sendChunks } from './chunks.js';
 import { formatSize, getExtension, getSavedPercent } from './format.js';
 import { send } from './request.js';
 
@@ -13,9 +13,12 @@ export const STATE = { READY: 'ready', WAIT: 'wait', UPLOAD: 'upload', WORK: 'wo
 
 let lastItem = 0;
 
+// выбор запоминается отдельно для каждой настройки сервера: сменилась она — прежний выбор не действует
+const compressKey = (fallback) => `${COMPRESS_KEY}-${fallback ? 'on' : 'off'}`;
+
 function readCompress(fallback) {
   try {
-    const saved = localStorage.getItem(COMPRESS_KEY);
+    const saved = localStorage.getItem(compressKey(fallback));
     return saved === null ? fallback : saved === '1';
   } catch {
     return fallback;
@@ -40,6 +43,8 @@ export class Field {
     /** Формат, который выбрал пользователь; пусто — решает сервер */
     this.format = '';
     this.items = config.items.map((data) => this.#createItem({ ...data, state: STATE.READY }));
+    // страницу открыли заново, а видео ещё сжимается
+    this.resume();
   }
 
   get root() { return this.#root; }
@@ -81,6 +86,9 @@ export class Field {
   get ready() { return this.items.filter((item) => item.value !== ''); }
 
   get isBusy() { return this.items.some((item) => [STATE.WAIT, STATE.UPLOAD, STATE.WORK].includes(item.state) && !item.value); }
+
+  /** Файл, который не загрузился: форма без него отправиться не должна */
+  get failed() { return this.items.find((item) => item.state === STATE.ERROR && !item.value) || null; }
 
   /** Сколько файлов ещё можно добавить; поле на один файл заменяет его */
   get room() { return this.isMultiple ? Math.max(0, this.config.max - this.items.length) : 1; }
@@ -157,7 +165,7 @@ export class Field {
     this.#add(good.map((file) => ({
       name: file.name,
       size: file.size,
-      source: { file },
+      source: { file, upload: { id: '', index: 0 } },
       blob: this.isImage ? URL.createObjectURL(file) : '',
     })), errors);
   }
@@ -249,12 +257,13 @@ export class Field {
       } else if (library) {
         answer = await send(this.config, { action: 'file', compress: flag, library }, { signal });
       } else {
-        answer = await sendChunks(this.config, file, { signal, compress, onProgress });
+        answer = await sendChunks(this.config, file, { signal, compress, onProgress, upload: item.source.upload });
       }
       if (signal.aborted) return;
       this.#apply(item, answer);
       item.replaced = null;
       item.source = null;
+      if (answer.skipped) this.#update(item, { note: 'Без сжатия: сжимаются только видео MP4' });
       if (answer.job) this.#watchVideo(item, answer.job);
       this.#save();
     } catch (error) {
@@ -284,6 +293,8 @@ export class Field {
   #stop(item) {
     if (item.abort) item.abort.abort();
     clearTimeout(item.timer);
+    // части, которые ждали «Повторить», больше не нужны; идущую загрузку отменяет abort
+    if (item.state !== STATE.UPLOAD && item.source && item.source.upload) cancelChunks(this.config, item.source.upload);
     item.removed = true;
     if (item.blob) URL.revokeObjectURL(item.blob);
     item.blob = '';
@@ -324,7 +335,7 @@ export class Field {
   setCompress(value) {
     this.compress = value;
     try {
-      localStorage.setItem(COMPRESS_KEY, value ? '1' : '0');
+      localStorage.setItem(compressKey(Boolean(this.config.compress)), value ? '1' : '0');
     } catch {
       // хранилище закрыто: выбор действует до перезагрузки
     }
@@ -411,6 +422,7 @@ export class Field {
 
   /** Поле вернули на страницу */
   resume() {
+    if (this.isReadonly) return;
     this.items.filter((item) => item.job).forEach((item) => this.#watchVideo(item, item.job));
   }
 }

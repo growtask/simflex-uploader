@@ -18,13 +18,15 @@
   --su-line: var(--color-main-gray-lighter, #edf3fa);
   --su-counter: var(--color-main-gray-white, #fff);
   --su-float: var(--color-main-gray-lighter, #edf3fa);
+  --su-badge-wide: var(--color-main-gray-lighter, #edf3fa);
+  --su-row-hover: var(--color-main-gray-lighter, #edf3fa);
   --su-dash: var(--color-main-gray-light, #dadfe5);
   --su-drop-active: var(--color-main-color1-lighter, #d2e2f7);
   --su-drop-line: var(--color-main-color1-light, #63a1f7);
   --su-primary: var(--color-main-gray-black, #0d0d0d);
   --su-primary-hover: var(--color-main-gray-dark, #4d4d4d);
   --su-primary-text: var(--color-text-icon-gray-white, #fff);
-  --su-disabled: #c1c6cc;
+  --su-disabled: var(--color-states-disabled-medium, #c1c7cc);
   --su-disabled-text: var(--color-text-icon-gray-medium, #919599);
   --su-accent: var(--color-main-color1-main, #1975f7);
   --su-accent-hover: var(--color-main-color1-dark, #1461cc);
@@ -70,6 +72,8 @@
   --su-line: var(--color-main-gray-dark, #4d4d4d);
   --su-counter: var(--color-main-gray-darker, #262626);
   --su-float: var(--color-main-gray-dark, #4d4d4d);
+  --su-badge-wide: var(--color-main-gray-darker, #262626);
+  --su-row-hover: var(--color-main-gray-dark, #4d4d4d);
   --su-dash: var(--color-main-gray-medium, #919599);
   --su-drop-active: var(--color-main-gray-darker, #262626);
   --su-drop-line: var(--color-main-color1-dark, #1461cc);
@@ -90,7 +94,7 @@
   --su-menu: var(--color-main-gray-darker, #262626);
   --su-menu-border: 2px solid var(--color-main-gray-dark, #4d4d4d);
   --su-menu-active: transparent;
-  --su-menu-active-line: var(--color-main-gray-medium, #919599);
+  --su-menu-active-line: var(--color-main-gray-dark, #4d4d4d);
   --su-shadow: none;
   color-scheme: dark;
 }

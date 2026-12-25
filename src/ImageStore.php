@@ -284,7 +284,14 @@ class ImageStore
     private static function isAnimated(string $file, string $type): bool
     {
         if ($type === 'gif') {
-            return preg_match_all('~\x00\x21\xF9\x04.{4}\x00[\x2C\x21]~s', (string)file_get_contents($file)) > 1;
+            $in = fopen($file, 'rb');
+            for ($frames = 0, $tail = ''; $in && $frames < 2 && !feof($in); $tail = substr($data, -9)) {
+                $data = $tail . fread($in, 1 << 20);
+                $frames += preg_match_all('~\x00\x21\xF9\x04.{4}\x00[\x2C\x21]~s', $data);
+            }
+            $in && fclose($in);
+
+            return $frames > 1;
         }
         if ($type === 'webp') {
             $head = (string)file_get_contents($file, false, null, 0, 21);

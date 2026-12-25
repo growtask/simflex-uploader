@@ -27,6 +27,7 @@ class RemoteFile
         try {
             $url = trim($url);
             for ($i = 0; $i <= self::MAX_REDIRECTS; $i++) {
+                $url = Idn::url($url);
                 [$host, $port, $ip] = $this->check($url);
                 [$status, $location] = $this->request($url, $host, $port, $ip, $file);
                 if ($status >= 300 && $status < 400 && $location !== '') {
@@ -145,7 +146,7 @@ class RemoteFile
             throw new UploadException('Файл больше ' . Files::megabytes($max), 413);
         }
         if (!$ok) {
-            throw new UploadException('Не удалось скачать файл по ссылке');
+            throw new UploadException('Не удалось скачать файл по ссылке', previous: new \RuntimeException("$host: " . curl_error($curl)));
         }
 
         return [$status, $location];

@@ -9,9 +9,9 @@
 .sf-uploader .su-link { font: inherit; color: var(--su-link); border-radius: 4px; cursor: pointer; }
 .sf-uploader .su-link:hover { text-decoration: underline; }
 
-.sf-uploader .su-icon { display: block; flex: none; width: 24px; height: 24px; background: currentColor; mask: center / contain no-repeat; }
+.sf-uploader .su-icon { display: block; flex: none; width: 24px; height: 24px; background: currentColor; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
 @@icons
-.sf-uploader .su-icon_loader { background: url(icons/loader.svg) center / contain no-repeat; mask: none; animation: su-spin 1s linear infinite; }
+.sf-uploader .su-icon_loader { background: url(icons/loader.svg) center / contain no-repeat; -webkit-mask: none; mask: none; animation: su-spin 1s linear infinite; }
 .sf-uploader .su-btn_xs .su-icon, .sf-uploader .su-file__saved .su-icon, .sf-uploader .su-alt__edit .su-icon, .sf-uploader .su-icon_check-s { width: 16px; height: 16px; }
 @keyframes su-spin { to { transform: rotate(1turn); } }
 

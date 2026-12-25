@@ -141,9 +141,13 @@ final class Form
         $settings = $this->uploader->settings;
         $name = $this->name($field, $value);
         $path = $this->path($field, $value);
+        $job = $path !== null && $field->kind === Field::FILE && Settings::isVideo($name) ? $this->uploader->queue?->findByName($name) : null;
+        $dir = $field->kind === Field::IMAGE ? $field->dir : '';
+        $original = $path === null ? '' : ($this->uploader->getOriginalName($dir, $name) ?: $this->uploader->getOriginalName($dir, $job->original ?? ''));
         $item = [
             'value' => $value,
-            'name' => $name ?? rawurldecode(basename($value)),
+            'name' => $original !== '' ? $original : ($name ?? rawurldecode(basename($value))),
+            'stored' => $path === null ? '' : $name,
             'own' => $path !== null,
             'url' => $name === null ? $value : null,
             'size' => $path === null ? 0 : (int)filesize($path),
@@ -162,6 +166,7 @@ final class Form
         return [
             'url' => rtrim($settings->filesUrl, '/') . '/' . rawurlencode($name),
             'poster' => Settings::isVideo($name) ? $this->uploader->queue?->posterUrl($name) : null,
+            'job' => $job?->isActive() ? $job->id : null,
         ] + $item;
     }
 
