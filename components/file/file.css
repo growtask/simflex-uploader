@@ -1,0 +1,35 @@
+.sf-uploader .su-file { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0 12px; border-top: 2px solid var(--su-line); }
+.sf-uploader .su-file__handle { flex: none; width: 24px; height: 24px; color: var(--su-handle); border-radius: 8px; cursor: grab; touch-action: none; }
+.sf-uploader .su-file__handle:active { cursor: grabbing; }
+.sf-uploader .su-file__info { display: flex; flex: 1; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-width: 0; min-height: 48px; }
+.sf-uploader .su-file__head { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+/* width: 0 — длинное имя не распирает таблицу или сетку, в которой стоит поле */
+.sf-uploader .su-file__name { flex: 1; width: 0; min-width: 0; overflow: hidden; font-size: 16px; line-height: 1.5; text-align: left; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; color: var(--su-text); }
+.sf-uploader button.su-file__name, .sf-uploader a.su-file__name[href] { cursor: pointer; }
+@media (hover: hover) {
+  .sf-uploader button.su-file__name:hover, .sf-uploader a.su-file__name[href]:hover { color: var(--su-link); }
+  .sf-uploader .su-file__remove:hover { color: var(--su-title); }
+}
+.sf-uploader .su-file__saved { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--su-handle); }
+.sf-uploader .su-file__status { font-size: 13px; line-height: 1.5; color: var(--su-status); }
+.sf-uploader .su-file__message { font-size: 11px; line-height: 1.45; color: var(--su-error-text); overflow-wrap: anywhere; }
+.sf-uploader .su-file__retry { margin-top: 2px; }
+.sf-uploader .su-file__remove { position: relative; flex: none; width: 24px; height: 24px; color: var(--su-remove); border-radius: 8px; cursor: pointer; }
+/* нажимать пальцем удобно по площади 40×40, а не по самому значку */
+.sf-uploader .su-file__remove::after, .sf-uploader .su-file__handle::after { position: absolute; inset: -8px; content: ''; }
+/* правее поля не выходим: появилась бы прокрутка вбок */
+.sf-uploader .su-file__remove::after { right: 0; }
+.sf-uploader .su-file__handle { position: relative; }
+.sf-uploader .su-file.is-moving { position: relative; z-index: 1; background: var(--su-page); opacity: .9; }
+
+.sf-uploader .su-thumb { position: relative; display: flex; flex: none; align-items: center; justify-content: center; width: 48px; height: 48px; overflow: hidden; color: var(--su-file-icon); background: var(--su-surface); border-radius: 12px; }
+.sf-uploader .su-thumb__image { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.sf-uploader .su-thumb.has-image:not(.has-state) .su-icon { display: none; }
+.sf-uploader .su-thumb.has-image.has-state::after { position: absolute; inset: 0; content: ''; background: var(--su-mask); }
+.sf-uploader .su-thumb .su-icon { position: relative; z-index: 1; }
+.sf-uploader .su-thumb.is-error .su-icon { color: var(--su-error-icon); }
+
+.sf-uploader .su-badge { flex: none; padding: 2px 4px; font-size: 13px; line-height: 1.5; white-space: nowrap; color: var(--su-muted); background: var(--su-surface); border-radius: 8px; }
+.sf-uploader .su-badge_accent { color: var(--su-badge-accent-text); background: var(--su-badge-accent); }
+.sf-uploader .su-badge_success { color: var(--su-success-text); background: var(--su-success); }
+.sf-uploader .su-badge_error { color: var(--su-badge-error-text); background: var(--su-badge-error); }

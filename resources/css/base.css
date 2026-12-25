@@ -1,0 +1,44 @@
+/* Сброс стилей страницы внутри поля, значки, поля ввода, окно */
+.sf-uploader { min-width: 0; font-family: var(--su-font, Inter, system-ui, sans-serif); font-size: 16px; line-height: 1.5; font-feature-settings: "lnum", "pnum"; text-align: left; color: var(--su-text); -webkit-tap-highlight-color: transparent; }
+.sf-uploader :where(*, *::before, *::after) { box-sizing: border-box; }
+.sf-uploader :where(button, input:not([type="hidden"])) { margin: 0; padding: 0; font: inherit; font-feature-settings: inherit; letter-spacing: inherit; text-align: inherit; text-transform: none; color: inherit; background: none; border: 0; border-radius: 0; box-shadow: none; appearance: none; }
+.sf-uploader :where(ul, p) { margin: 0; padding: 0; }
+.sf-uploader [hidden] { display: none !important; }
+.sf-uploader :where(button, a, input):focus-visible { outline: 2px solid var(--su-accent); outline-offset: 2px; }
+.sf-uploader .su-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sf-uploader .su-link { font: inherit; color: var(--su-link); border-radius: 4px; cursor: pointer; }
+.sf-uploader .su-link:hover { text-decoration: underline; }
+
+.sf-uploader .su-icon { display: block; flex: none; width: 24px; height: 24px; background: currentColor; mask: center / contain no-repeat; }
+@@icons
+.sf-uploader .su-icon_loader { background: url(icons/loader.svg) center / contain no-repeat; mask: none; animation: su-spin 1s linear infinite; }
+.sf-uploader .su-btn_xs .su-icon, .sf-uploader .su-file__saved .su-icon, .sf-uploader .su-alt__edit .su-icon, .sf-uploader .su-icon_check-s { width: 16px; height: 16px; }
+@keyframes su-spin { to { transform: rotate(1turn); } }
+
+.sf-uploader .su-input { display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 48px; padding: 4px 12px; background: var(--su-surface); border-radius: 12px; }
+.sf-uploader .su-input_m { min-height: 40px; padding: 0 12px; }
+.sf-uploader .su-input_s { flex: 1; min-height: 32px; padding: 0 8px; border-radius: 8px; }
+.sf-uploader .su-input:focus-within { box-shadow: inset 0 0 0 2px var(--su-accent); }
+.sf-uploader .su-input__control { flex: 1; width: 100%; min-width: 0; height: 40px; padding: 0 4px; overflow: hidden; font-size: 16px; line-height: 1.5; text-overflow: ellipsis; color: var(--su-title); outline: 0; }
+.sf-uploader .su-input_s .su-input__control { height: 32px; font-size: 13px; }
+.sf-uploader .su-input__control:focus-visible { outline: 0; }
+.sf-uploader .su-input__control::placeholder { color: var(--su-muted); opacity: 1; }
+.sf-uploader .su-input__control::-webkit-search-cancel-button { display: none; }
+.sf-uploader .su-input.is-error { background: var(--su-input-error); box-shadow: inset 0 0 0 2px var(--su-input-error-line); }
+.sf-uploader .su-input.is-error .su-icon, .sf-uploader .su-input.is-error .su-input__control { color: var(--su-error); }
+
+.sf-uploader .su-dialog { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 16px; overflow: hidden; color: var(--su-text); background: none; border: 0; }
+.sf-uploader .su-dialog[open] { display: flex; align-items: center; justify-content: center; }
+.sf-uploader .su-dialog::backdrop { background: #0d0d0d80; }
+.sf-uploader .su-dialog__box { max-width: 100%; max-height: 100%; padding: 24px; background: var(--su-page); border: var(--su-menu-border); border-radius: 24px; box-shadow: var(--su-shadow); }
+.su-locked { overflow: hidden; }
+@media (max-width: 767px) {
+  .sf-uploader .su-dialog { padding: 8px; }
+  .sf-uploader .su-dialog__box { width: 100%; padding: 16px; }
+  /* поле ввода мельче 16px iPhone увеличивает вместе со страницей */
+  .sf-uploader .su-input_s .su-input__control { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sf-uploader * { transition: none !important; }
+  .sf-uploader .su-icon_loader { animation-duration: 3s; }
+}

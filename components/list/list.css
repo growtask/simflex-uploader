@@ -1,0 +1,5 @@
+.sf-uploader .su-list { display: flex; flex-direction: column; }
+.sf-uploader .su-list__summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; padding-bottom: 8px; }
+.sf-uploader .su-list__total { font-size: 13px; line-height: 1.5; color: var(--su-hint); }
+.sf-uploader .su-list__items { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.sf-uploader .su-list__more { width: 100%; }

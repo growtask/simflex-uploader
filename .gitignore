@@ -1,0 +1,10 @@
+/vendor/
+/composer.lock
+/.phpunit.result.cache
+/node_modules/
+/examples/uf/
+/.idea/
+/.agents/
+*.bak
+*.tmp
+*.log

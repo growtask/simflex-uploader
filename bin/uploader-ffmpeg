@@ -1,0 +1,37 @@
+#!/usr/bin/env php
+<?php
+
+// Проверка и установка ffmpeg:
+//   vendor/bin/uploader-ffmpeg check [папка]
+//   vendor/bin/uploader-ffmpeg install <папка>   — папка ffmpegDir из настроек, недоступная из браузера
+
+use Simflex\Uploader\Video\Ffmpeg;
+
+require $GLOBALS['_composer_autoload_path'] ?? dirname(__DIR__) . '/vendor/autoload.php';
+
+[, $command, $dir] = $argv + [1 => '', 2 => ''];
+$ffmpeg = new Ffmpeg($dir);
+
+try {
+    if ($command === 'install' && $dir !== '') {
+        $ffmpeg->install(static fn(string $message) => print("$message\n"));
+        echo "Готово. Сборка ffmpeg-static " . Ffmpeg::BUILD . ", лицензия GPL-3.0\n";
+        exit(0);
+    }
+    if ($command === 'check') {
+        $missing = 0;
+        foreach (Ffmpeg::PROGRAMS as $program) {
+            $local = $dir . '/' . Ffmpeg::fileName($program);
+            $path = getenv(strtoupper($program) . '_BINARY') ?: ($dir !== '' && is_file($local) ? $local : $program);
+            $version = $ffmpeg->version($path);
+            $missing += $version === null ? 1 : 0;
+            echo $program . ': ' . ($version === null ? 'не найден' : "$version ($path)") . "\n";
+        }
+        exit($missing ? 1 : 0);
+    }
+    fwrite(STDERR, "Использование: uploader-ffmpeg check [папка] | install <папка>\n");
+    exit(2);
+} catch (\Throwable $e) {
+    fwrite(STDERR, $e->getMessage() . "\n");
+    exit(1);
+}

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тесты идут</title>
+<link rel="stylesheet" href="/dist/uploader.css">
+<style>body { margin: 16px; font: 14px/1.5 system-ui, sans-serif; } .fail { color: #cc2929; white-space: pre-wrap; }</style>
+</head>
+<body>
+<div id="stand"></div>
+<ul id="list"></ul>
+<script type="module">
+  import { run } from './harness.js';
+
+  const params = new URLSearchParams(location.search);
+  const failed = [];
+  window.addEventListener('error', (event) => failed.push(`Ошибка на странице: ${event.message}`));
+  window.addEventListener('unhandledrejection', (event) => failed.push(`Необработанная ошибка: ${event.reason && event.reason.message}`));
+  for (const name of params.get('files').split(',')) await import(`/components/${name}/${name}.test.js`);
+  const results = await run(params.get('only'));
+  const list = document.getElementById('list');
+  const add = (text, isGood) => {
+    const row = document.createElement('li');
+    row.className = isGood ? 'ok' : 'fail';
+    row.textContent = text;
+    list.append(row);
+  };
+  results.forEach(({ name, error }) => add(error ? `${name}\n    ${error}` : name, !error));
+  failed.forEach((text) => add(text, false));
+  document.title = list.querySelector('.fail') ? 'Есть ошибки' : 'Все тесты прошли';
+  list.dataset.done = '1';
+</script>
+</body>
+</html>

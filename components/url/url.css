@@ -1,0 +1,5 @@
+.sf-uploader .su-url { display: flex; align-items: flex-start; gap: 8px; }
+.sf-uploader .su-url__field { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.sf-uploader .su-url__error { font-size: 11px; line-height: 1.45; color: var(--su-error); }
+.sf-uploader .su-url .su-input:not(.is-error) .su-icon { color: var(--su-placeholder-icon); }
+.sf-uploader .su-url .is-error .su-input__control::placeholder { color: var(--su-error); }

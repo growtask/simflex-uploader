@@ -1,0 +1,17 @@
+.sf-uploader .su-drop {
+  display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 64px; padding: 18px;
+  color: var(--su-text); border: 2px dashed var(--su-dash); border-radius: 8px; cursor: pointer; transition: background-color .15s, border-color .15s;
+}
+.sf-uploader .su-drop__text { min-width: 0; font-size: 16px; line-height: 1.5; }
+.sf-uploader .su-drop > .su-icon { flex: none; color: var(--su-link); }
+.sf-uploader.is-over .su-drop { background: var(--su-drop-active); border-color: var(--su-drop-line); }
+@media (hover: hover) {
+  .sf-uploader .su-drop:hover { background: var(--su-drop-active); border-color: var(--su-drop-line); }
+}
+.sf-uploader.is-over .su-place .su-choose { background: var(--su-accent); color: var(--su-white); }
+/* на телефоне и планшете перетаскивать нечего: вместо зоны — кнопка */
+.sf-uploader .su-place > .su-drop { display: none; }
+@media (min-width: 1000px) and (hover: hover) {
+  .sf-uploader .su-place > .su-drop { display: flex; }
+  .sf-uploader .su-place > .su-choose { display: none; }
+}

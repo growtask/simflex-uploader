@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Состояния для сверки с макетом</title>
+<!-- ?scene=many|one|states|upload|picker|empty|preview|format &theme=dark; &width=375 — та же страница в окне нужной ширины -->
+<link rel="stylesheet" href="/dist/uploader.css">
+<style>
+  body { margin: 0; padding: 16px; background: #fff; }
+  [data-theme="dark"] body { background: #0d0d0d; }
+  #stand { display: grid; gap: 32px; max-width: 700px; }
+  iframe { display: block; border: 0; }
+</style>
+</head>
+<body>
+<div id="stand"></div>
+<script type="module">
+  const params = new URLSearchParams(location.search);
+  if (params.get('theme')) document.documentElement.dataset.theme = params.get('theme');
+  const width = params.get('width');
+  if (width) {
+    params.delete('width');
+    document.body.style.padding = 0;
+    const frame = document.createElement('iframe');
+    Object.assign(frame, { width, height: params.get('height') || 1000, src: `?${params}` });
+    document.body.replaceChildren(frame);
+  } else {
+    const { mockServer, mountFake, makeFile } = await import('./harness.js');
+    const { STATE } = await import('/resources/js/field.js');
+    const picture = (hue) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 12" width="1600" height="1200"><rect width="16" height="12" fill="hsl(${hue} 60% 70%)"/><circle cx="8" cy="6" r="4" fill="#fff"/></svg>`)}`;
+    const MB = 1024 * 1024;
+    const item = (index, more = {}) => ({ value: `${index}.webp`, name: 'FileName.jpg', url: picture(index * 50), preview: picture(index * 50), own: true, size: 12 * MB, width: 1600, height: 1200, alt: 'Красный диван, спереди', ...more });
+    const saved = { size: 4 * MB, sizeBefore: 12 * MB, format: 'webp' };
+    const head = { title: 'Заголовок', text: 'Текст', maxImage: 10 * MB, maxFile: 10 * MB, maxVideo: 10 * MB, max: 10 };
+    const file = (index) => ({ value: `${index}`, name: 'FileName.jpg', url: '#', own: true, size: 12 * MB });
+    const folders = [{ name: 'Товары', path: 'Товары', count: 12 }, { name: 'Баннеры', path: 'Баннеры', count: 4 }];
+    const files = [1, 2, 3].map((index) => ({ name: 'FileName.jpg', path: `${index}`, size: 12 * MB, url: picture(index * 50), image: true }));
+    const scene = params.get('scene') || 'many';
+    mockServer((data) => {
+      if (data.action !== 'library') return new Promise(() => {});
+      return { body: { path: 'Тип/Тип/Тип/Тип', more: false, ...(scene === 'empty' ? { folders: [], files: [] } : { folders, files }) } };
+    });
+    if (scene === 'many') {
+      const { $ } = mountFake({ ...head, kind: 'file', formats: ['webp'], items: Array.from({ length: 7 }, (_, index) => file(index)) });
+      $('.su-actions button:last-child').click();
+    } else if (scene === 'one') {
+      const { $ } = mountFake({ ...head, max: 1, items: [item(4, saved)] });
+      $('.su-actions button:last-child').click();
+    } else if (scene === 'states') {
+      const { field, $$ } = mountFake({ ...head, items: [item(1, saved), item(2, { alt: '' }), item(3), item(5, { alt: '' }), item(6)] });
+      const set = (index, data) => { Object.assign(field.items[index], data); field.emit('item', field.items[index]); };
+      set(2, { state: STATE.WORK });
+      $$('.su-alt__edit')[3].click();
+      set(4, { state: STATE.ERROR, message: 'Нет связи с сервером', source: {} });
+      field.showError('Файл больше 10 МБ');
+    } else if (scene === 'upload') {
+      const uploading = mountFake({ ...head, title: '', text: '' });
+      uploading.field.addFiles([makeFile('Новая картинка.png', 500), makeFile('Вторая.png', 500), makeFile('Третья.png', 500)]);
+      const wrong = mountFake({ ...head, title: '', text: '', max: 1 });
+      wrong.$('.su-actions button:last-child').click();
+      wrong.$('.su-url .su-btn').click();
+    } else if (scene === 'format') {
+      mountFake(head).$('.su-format > button').click();
+    } else if (scene === 'preview') {
+      mountFake({ ...head, items: [item(4, saved), item(1)] }).$('.su-file__name').click();
+    } else {
+      const { $, $$ } = mountFake({ ...head, libraryDelete: true });
+      $('.su-actions button').click();
+      setTimeout(() => $$('.su-pick__input').slice(0, 2).forEach((input) => input.click()), 100);
+    }
+    if (document.activeElement && !params.has('focus')) document.activeElement.blur();
+  }
+</script>
+</body>
+</html>
